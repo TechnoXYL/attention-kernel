@@ -57,8 +57,14 @@ inline void smem_copy_fp16x8(half* __restrict__ dst, const half* __restrict__ sr
     } while(0)
 
 // ---------------------------------------------------------------------------
-// Host: Kernel launch parameter calculation
+// Kernel launch parameter calculation
 // ---------------------------------------------------------------------------
+// NOTE: marked __host__ __device__ because it is used both from host-side
+// launch-config helpers AND from inside __global__ kernels (e.g. computing
+// num_kv_blocks). A plain "inline" function is host-only and calling it from
+// device code causes: "calling a host function from a __global__ function
+// is not allowed" — one of the possible root causes of compile failures.
+CUTE_HOST_DEVICE
 inline int ceil_div(int a, int b) {
     return (a + b - 1) / b;
 }
@@ -169,18 +175,22 @@ void gemm_pv_tile(
 // ---------------------------------------------------------------------------
 // Memory fence and synchronization helpers
 // ---------------------------------------------------------------------------
-CUTE_HOST_DEVICE
-inline void smem_fence() {
+// NOTE: these wrap device-only CUDA builtins (__threadfence_block,
+// __syncthreads, __syncwarp). They must be __device__-only, NOT
+// CUTE_HOST_DEVICE — the host-side compile pass of a __host__ __device__
+// function cannot see these builtins and will fail to compile.
+__device__ __forceinline__
+void smem_fence() {
     __threadfence_block();
 }
 
-CUTE_HOST_DEVICE
-inline void sync() {
+__device__ __forceinline__
+void sync() {
     __syncthreads();
 }
 
-CUTE_HOST_DEVICE
-inline void sync_warp() {
+__device__ __forceinline__
+void sync_warp() {
     __syncwarp();
 }
 

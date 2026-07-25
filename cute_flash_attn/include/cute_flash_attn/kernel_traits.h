@@ -3,6 +3,7 @@
 #include <cute/tensor.hpp>
 #include <cutlass/cutlass.h>
 #include <cutlass/arch/arch.h>
+#include <cutlass/arch/mma.h>   // Required for cutlass::arch::OpClassTensorOp
 
 namespace cute_flash_attn {
 
@@ -25,6 +26,7 @@ struct KernelConfig {
     static constexpr int Br = 0;  // Q tile rows
     static constexpr int Bc = 0;  // KV tile rows
     static constexpr int NumWarps = 0;
+    static constexpr int NumThreads = 0;
 
     // MMA instruction atom
     using MMA_Op = void;
@@ -39,9 +41,9 @@ struct KernelConfig {
 using Sm80 = cutlass::arch::Sm80;
 
 // --- Prefill: large tiles to maximize compute throughput ---
-template <int HeadDim>
-struct KernelConfig<HeadDim, Phase::Prefill, Sm80> {
-    static constexpr int HeadDim = HeadDim;
+template <int HeadDim_>
+struct KernelConfig<HeadDim_, Phase::Prefill, Sm80> {
+    static constexpr int HeadDim = HeadDim_;
     static constexpr Phase phase = Phase::Prefill;
     using ArchTag = Sm80;
 
@@ -49,6 +51,7 @@ struct KernelConfig<HeadDim, Phase::Prefill, Sm80> {
     static constexpr int Br = 128;    // 128 queries per tile
     static constexpr int Bc = 128;    // 128 KV per tile
     static constexpr int NumWarps = 8; // 8 warps = 256 threads
+    static constexpr int NumThreads = NumWarps * 32;
 
     // MMA: 16x8x16 FP16 Tensor Core
     using MMA_Op = cutlass::arch::OpClassTensorOp;
@@ -58,9 +61,9 @@ struct KernelConfig<HeadDim, Phase::Prefill, Sm80> {
 };
 
 // --- Decode: minimal query tiles, maximize KV streaming bandwidth ---
-template <int HeadDim>
-struct KernelConfig<HeadDim, Phase::Decode, Sm80> {
-    static constexpr int HeadDim = HeadDim;
+template <int HeadDim_>
+struct KernelConfig<HeadDim_, Phase::Decode, Sm80> {
+    static constexpr int HeadDim = HeadDim_;
     static constexpr Phase phase = Phase::Decode;
     using ArchTag = Sm80;
 
@@ -68,6 +71,7 @@ struct KernelConfig<HeadDim, Phase::Decode, Sm80> {
     static constexpr int Br = 16;     // Small Q tile (can be 1)
     static constexpr int Bc = 256;    // Large KV tile to stream through
     static constexpr int NumWarps = 4; // 4 warps, balance occupancy
+    static constexpr int NumThreads = NumWarps * 32;
 
     using MMA_Op = cutlass::arch::OpClassTensorOp;
     static constexpr int MMA_M = 16;
@@ -80,15 +84,16 @@ struct KernelConfig<HeadDim, Phase::Decode, Sm80> {
 // ============================================================================
 using Sm90 = cutlass::arch::Sm90;
 
-template <int HeadDim>
-struct KernelConfig<HeadDim, Phase::Prefill, Sm90> {
-    static constexpr int HeadDim = HeadDim;
+template <int HeadDim_>
+struct KernelConfig<HeadDim_, Phase::Prefill, Sm90> {
+    static constexpr int HeadDim = HeadDim_;
     static constexpr Phase phase = Phase::Prefill;
     using ArchTag = Sm90;
 
     static constexpr int Br = 128;
     static constexpr int Bc = 128;
     static constexpr int NumWarps = 8;
+    static constexpr int NumThreads = NumWarps * 32;
 
     using MMA_Op = cutlass::arch::OpClassTensorOp;
     static constexpr int MMA_M = 16;
@@ -96,15 +101,16 @@ struct KernelConfig<HeadDim, Phase::Prefill, Sm90> {
     static constexpr int MMA_K = 16;
 };
 
-template <int HeadDim>
-struct KernelConfig<HeadDim, Phase::Decode, Sm90> {
-    static constexpr int HeadDim = HeadDim;
+template <int HeadDim_>
+struct KernelConfig<HeadDim_, Phase::Decode, Sm90> {
+    static constexpr int HeadDim = HeadDim_;
     static constexpr Phase phase = Phase::Decode;
     using ArchTag = Sm90;
 
     static constexpr int Br = 16;
     static constexpr int Bc = 256;
     static constexpr int NumWarps = 4;
+    static constexpr int NumThreads = NumWarps * 32;
 
     using MMA_Op = cutlass::arch::OpClassTensorOp;
     static constexpr int MMA_M = 16;

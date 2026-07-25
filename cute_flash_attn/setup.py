@@ -31,12 +31,17 @@ include_dirs = [
 # ---------------------------------------------------------------------------
 # CUDA compile flags
 # ---------------------------------------------------------------------------
+# NOTE: CUTLASS 3.x / CuTe requires C++17. Without "-std=c++17" nvcc/g++
+# will fall back to an older default standard and fail to compile CuTe
+# headers (this is one of the most common causes of
+# "error compiling objects from extension").
 cuda_flags = [
     "-O3",
+    "-std=c++17",
     "--use_fast_math",
     "--expt-relaxed-constexpr",
     "--expt-extended-lambda",
-    "-gencode=arch=compute_75,code=sm_75",
+    "-diag-suppress=20012",   # suppress noisy CUTLASS/CuTe warnings-as-notes
     "-gencode=arch=compute_80,code=sm_80",
     "-gencode=arch=compute_86,code=sm_86",
     "-gencode=arch=compute_89,code=sm_89",
@@ -54,7 +59,7 @@ setup(
             sources=sources,
             include_dirs=include_dirs,
             extra_compile_args={
-                "cxx": ["-O3", "-fopenmp"],
+                "cxx": ["-O3", "-std=c++17", "-fopenmp"],
                 "nvcc": cuda_flags,
             },
         )

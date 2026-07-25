@@ -141,8 +141,11 @@ void finalize(
 // ---------------------------------------------------------------------------
 // Warp-level reduction for efficient row-wise max and sum
 // ---------------------------------------------------------------------------
-CUTE_HOST_DEVICE
-inline float warp_reduce_max(float val) {
+// NOTE: __shfl_down_sync is a device-only builtin. These must be
+// __device__-only (not CUTE_HOST_DEVICE), otherwise the host compile pass
+// fails.
+__device__ __forceinline__
+float warp_reduce_max(float val) {
     #pragma unroll
     for (int offset = 16; offset > 0; offset /= 2) {
         val = fmaxf(val, __shfl_down_sync(0xFFFFFFFF, val, offset));
@@ -150,8 +153,8 @@ inline float warp_reduce_max(float val) {
     return val;
 }
 
-CUTE_HOST_DEVICE
-inline float warp_reduce_sum(float val) {
+__device__ __forceinline__
+float warp_reduce_sum(float val) {
     #pragma unroll
     for (int offset = 16; offset > 0; offset /= 2) {
         val += __shfl_down_sync(0xFFFFFFFF, val, offset);
